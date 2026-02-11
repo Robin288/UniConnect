@@ -55,13 +55,19 @@ export default function SignupPage() {
     try {
       setLoading(true);
 
-      await signupAccount({
+      const res = await signupAccount({
         fullName: form.fullName,
         email: form.email,
         password: form.password,
         university: form.university,
         major: form.major,
       });
+
+      // ✅ IMPORTANT FIX
+      if (!res?.ok) {
+        setError(res?.error || "Signup failed. Try again.");
+        return;
+      }
 
       router.push("/home");
     } catch (err) {

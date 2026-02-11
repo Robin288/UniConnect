@@ -41,7 +41,13 @@ export default function LoginPage() {
     try {
       setLoading(true);
 
-      await loginAccount(email, password);
+      const res = await loginAccount(email, password);
+
+      // ✅ IMPORTANT FIX
+      if (!res?.ok) {
+        setError(res?.error || "Login failed. Try again.");
+        return;
+      }
 
       router.push("/home");
     } catch (err) {
