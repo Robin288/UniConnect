@@ -2,7 +2,7 @@
    Firebase Auth + Firestore (UniConnect)
 ----------------------------------- */
 
-import { auth, db } from "./firebase";
+import { auth, db } from "./firebaseclient";
 
 import {
   createUserWithEmailAndPassword,
@@ -29,6 +29,16 @@ function normalizeEmail(email) {
   return email.trim().toLowerCase();
 }
 
+// Wait for Firebase to finish restoring auth session (fixes refresh bug)
+function waitForAuthReady() {
+  return new Promise((resolve) => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      unsub();
+      resolve(user || null);
+    });
+  });
+}
+
 /* -----------------------------
    SIGNUP
 ----------------------------- */
@@ -37,12 +47,9 @@ export async function signupAccount(user) {
     const email = normalizeEmail(user.email);
     const password = user.password;
 
-    // 1) Create Firebase Auth account
     const cred = await createUserWithEmailAndPassword(auth, email, password);
-
     const uid = cred.user.uid;
 
-    // 2) Create Firestore user profile
     const profile = {
       uid,
       fullName: user.fullName || "",
@@ -81,7 +88,6 @@ export async function loginAccount(email, password) {
     const e = normalizeEmail(email);
 
     const cred = await signInWithEmailAndPassword(auth, e, password);
-
     const uid = cred.user.uid;
 
     const snap = await getDoc(doc(db, "users", uid));
@@ -141,10 +147,10 @@ export function listenToAuth(callback) {
 }
 
 /* -----------------------------
-   GET USER ONCE
+   GET USER ONCE (FIXED)
 ----------------------------- */
 export async function getUser() {
-  const firebaseUser = auth.currentUser;
+  const firebaseUser = auth.currentUser || (await waitForAuthReady());
   if (!firebaseUser) return null;
 
   const snap = await getDoc(doc(db, "users", firebaseUser.uid));
@@ -157,7 +163,7 @@ export async function getUser() {
    UPDATE USER PROFILE
 ----------------------------- */
 export async function updateUser(updatedFields) {
-  const firebaseUser = auth.currentUser;
+  const firebaseUser = auth.currentUser || (await waitForAuthReady());
   if (!firebaseUser) return null;
 
   const ref = doc(db, "users", firebaseUser.uid);

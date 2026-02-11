@@ -16,10 +16,11 @@ export default function AISummaryPage() {
     fullName: "",
     university: "",
     major: "",
+    year: "",
     skills: "",
     projects: "",
     achievements: "",
-    courses: "",
+    interests: "",
   });
 
   const [tone, setTone] = useState("Professional");
@@ -28,7 +29,6 @@ export default function AISummaryPage() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
-  // ✅ Auto-fill from Firestore user profile (ASYNC)
   useEffect(() => {
     async function init() {
       const u = await getUser();
@@ -45,6 +45,7 @@ export default function AISummaryPage() {
         fullName: u.fullName || "",
         university: u.university || "",
         major: u.major || "",
+        year: u.year || "",
         skills: Array.isArray(u.skills) ? u.skills.join(", ") : "",
       }));
     }
@@ -75,7 +76,6 @@ export default function AISummaryPage() {
         body: JSON.stringify({ ...form, tone }),
       });
 
-      // ✅ SAFETY FIX: Avoid "Unexpected end of JSON input"
       const rawText = await res.text();
 
       let data = {};
@@ -106,7 +106,6 @@ export default function AISummaryPage() {
 
   function handleUseProfileSkills() {
     if (!user?.skills) return;
-
     const joined = Array.isArray(user.skills) ? user.skills.join(", ") : "";
     setForm((prev) => ({ ...prev, skills: joined }));
   }
@@ -123,8 +122,7 @@ export default function AISummaryPage() {
         <div className="rounded-3xl border border-white/10 bg-[var(--card)] p-6 shadow-sm">
           <h1 className="text-2xl font-bold">✨ AI Profile Summary</h1>
           <p className="text-sm text-white/60 mt-2">
-            UniConnect generates a LinkedIn-style About section using your
-            profile details.
+            Generate a LinkedIn-style About section using your profile details.
           </p>
         </div>
 
@@ -197,6 +195,14 @@ export default function AISummaryPage() {
               placeholder="Eg: BTech AIML"
             />
 
+            <Input
+              label="Year / Semester"
+              name="year"
+              value={form.year}
+              onChange={handleChange}
+              placeholder="Eg: 2nd Year / Sem 4"
+            />
+
             <div>
               <label className="text-sm font-medium text-white/80">
                 Skills (comma separated)
@@ -241,11 +247,11 @@ export default function AISummaryPage() {
             />
 
             <TextArea
-              label="Courses"
-              name="courses"
-              value={form.courses}
+              label="Interests"
+              name="interests"
+              value={form.interests}
               onChange={handleChange}
-              placeholder="Eg: Data Structures, DBMS, Machine Learning"
+              placeholder="Eg: AI, startups, product building, open-source"
             />
           </div>
 

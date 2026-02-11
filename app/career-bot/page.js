@@ -7,8 +7,8 @@ import ReactMarkdown from "react-markdown";
 export default function CareerBotPage() {
   const starter = [
     {
-      role: "bot",
-      text: "Hey 👋 I’m UniConnect CareerBot. Tell me your branch + your goal (internship, placement, higher studies, etc.).",
+      role: "assistant",
+      text: "Hey 👋 I’m CareerBot. Tell me your branch + your goal (internship, placement, higher studies, etc.).",
     },
   ];
 
@@ -60,7 +60,7 @@ export default function CareerBotPage() {
 
     try {
       const reply = await callCareerBot(updatedMessages);
-      setMessages((prev) => [...prev, { role: "bot", text: reply }]);
+      setMessages((prev) => [...prev, { role: "assistant", text: reply }]);
     } catch (err) {
       setError(err.message || "Could not connect to AI server.");
     } finally {
@@ -88,7 +88,7 @@ export default function CareerBotPage() {
 
     try {
       const reply = await callCareerBot(updatedMessages);
-      setMessages((prev) => [...prev, { role: "bot", text: reply }]);
+      setMessages((prev) => [...prev, { role: "assistant", text: reply }]);
     } catch (err) {
       setError(err.message || "Could not connect to AI server.");
     } finally {
@@ -159,9 +159,9 @@ export default function CareerBotPage() {
         </div>
 
         <div className="rounded-3xl border border-white/10 bg-[var(--card)] p-6 shadow-sm">
-          <h3 className="font-semibold">✨ UniConnect Tip</h3>
+          <h3 className="font-semibold">✨ Tip</h3>
           <p className="text-sm text-white/60 mt-2">
-            CareerBot remembers your conversation now — ask follow-up questions
+            CareerBot remembers your conversation — ask follow-up questions
             naturally.
           </p>
         </div>
@@ -189,10 +189,8 @@ export default function CareerBotPage() {
           {/* Chat Header */}
           <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
             <div>
-              <p className="font-semibold">UniConnect CareerBot</p>
-              <p className="text-xs text-white/60">
-                Powered by Local AI (Ollama • mistral)
-              </p>
+              <p className="font-semibold">CareerBot</p>
+              <p className="text-xs text-white/60">Powered by Mistral API</p>
             </div>
 
             <span className="text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10">
@@ -267,7 +265,6 @@ function MessageBubble({ role, text }) {
             : "bg-white/5 text-white/85 border-white/10"
         }`}
       >
-        {/* Markdown rendering */}
         <ReactMarkdown
           components={{
             strong: ({ node, ...props }) => (

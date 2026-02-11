@@ -1,16 +1,5 @@
 import { NextResponse } from "next/server";
 
-/*
-  POST /api/ai-summary
-  Body: {
-    fullName, university, major, year,
-    skills, projects, achievements, interests,
-    tone
-  }
-
-  This route calls Ollama locally.
-*/
-
 export async function POST(req) {
   try {
     const body = await req.json();
@@ -55,36 +44,48 @@ Rules:
 - Do NOT add fake achievements
 - Use bullet points only if needed
 - Output only the summary text
-`;
+`.trim();
 
-    // ✅ Call Ollama
-    const ollamaRes = await fetch("http://localhost:11434/api/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "llama3",
-        prompt,
-        stream: false,
-      }),
-    });
+    const apiKey = process.env.MISTRAL_API_KEY;
 
-    const raw = await ollamaRes.text();
-
-    if (!ollamaRes.ok) {
+    if (!apiKey) {
       return NextResponse.json(
-        { error: "Ollama error: " + raw },
+        { error: "MISTRAL_API_KEY is missing in environment variables." },
         { status: 500 }
       );
     }
 
-    let data = {};
-    try {
-      data = raw ? JSON.parse(raw) : {};
-    } catch {
-      data = {};
+    // ✅ Call Mistral (server-side)
+    const mistralRes = await fetch("https://api.mistral.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "mistral-small-latest",
+        messages: [
+          {
+            role: "system",
+            content:
+              "You write clean, truthful LinkedIn summaries for university students.",
+          },
+          { role: "user", content: prompt },
+        ],
+        temperature: 0.7,
+      }),
+    });
+
+    const data = await mistralRes.json();
+
+    if (!mistralRes.ok) {
+      return NextResponse.json(
+        { error: "Mistral error", details: data },
+        { status: 500 }
+      );
     }
 
-    const summary = (data.response || "").trim();
+    const summary = (data?.choices?.[0]?.message?.content || "").trim();
 
     return NextResponse.json({ summary });
   } catch (err) {
