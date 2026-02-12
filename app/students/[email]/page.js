@@ -45,7 +45,7 @@ export default function StudentProfilePage() {
       const u = await getUser();
 
       if (!u) {
-        router.push("/login");
+        router.replace("/login");
         return;
       }
 
@@ -177,6 +177,18 @@ export default function StudentProfilePage() {
 
   const avatarLetter = student.fullName?.trim()?.[0]?.toUpperCase() || "U";
 
+  const skills =
+    Array.isArray(student.skills) && student.skills.length > 0
+      ? student.skills
+      : [];
+
+  const projects =
+    Array.isArray(student.projects) && student.projects.length > 0
+      ? student.projects
+      : [];
+
+  const profilePic = student.profilePic || student.photoURL || "";
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 14 }}
@@ -187,12 +199,21 @@ export default function StudentProfilePage() {
       {/* LEFT PROFILE CARD */}
       <div className="lg:col-span-4 space-y-5">
         <Card>
-          <div className="flex items-center gap-3">
-            <div className="w-14 h-14 rounded-3xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center">
-              <span className="text-[var(--accent)] font-bold text-xl">
-                {avatarLetter}
-              </span>
-            </div>
+          <div className="flex items-center gap-4">
+            {/* Profile picture */}
+            {profilePic ? (
+              <img
+                src={profilePic}
+                alt="Profile"
+                className="w-16 h-16 rounded-3xl object-cover border border-white/10"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded-3xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center">
+                <span className="text-[var(--accent)] font-bold text-2xl">
+                  {avatarLetter}
+                </span>
+              </div>
+            )}
 
             <div className="min-w-0">
               <p className="text-lg font-bold truncate">{student.fullName}</p>
@@ -215,7 +236,7 @@ export default function StudentProfilePage() {
 
             {state === "requested" && (
               <motion.button
-                whileHover={{ scale: 1.03 }}
+                whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={handleCancel}
                 className="w-full px-4 py-3 rounded-2xl border border-red-500/30 bg-red-500/10 text-red-300 font-semibold hover:bg-red-500/20"
@@ -227,7 +248,7 @@ export default function StudentProfilePage() {
             {state === "incoming" && (
               <div className="grid grid-cols-2 gap-3">
                 <motion.button
-                  whileHover={{ scale: 1.03 }}
+                  whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={handleAccept}
                   className="px-4 py-3 rounded-2xl bg-[var(--accent)] text-black font-semibold"
@@ -236,7 +257,7 @@ export default function StudentProfilePage() {
                 </motion.button>
 
                 <motion.button
-                  whileHover={{ scale: 1.03 }}
+                  whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={handleReject}
                   className="px-4 py-3 rounded-2xl border border-white/10 bg-white/5 text-white/70 font-semibold hover:bg-white/10"
@@ -248,7 +269,7 @@ export default function StudentProfilePage() {
 
             {state === "none" && (
               <motion.button
-                whileHover={{ scale: 1.03 }}
+                whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={handleConnect}
                 className="w-full px-4 py-3 rounded-2xl bg-[var(--accent)] text-black font-semibold"
@@ -277,9 +298,9 @@ export default function StudentProfilePage() {
         <Card>
           <h3 className="font-semibold">Skills</h3>
 
-          {Array.isArray(student.skills) && student.skills.length > 0 ? (
+          {skills.length > 0 ? (
             <div className="mt-4 flex flex-wrap gap-2">
-              {student.skills.map((sk) => (
+              {skills.map((sk) => (
                 <span
                   key={sk}
                   className="px-3 py-1 rounded-full text-xs bg-white/5 border border-white/10 text-white/70"
@@ -301,8 +322,80 @@ export default function StudentProfilePage() {
         </Link>
       </div>
 
-      {/* RIGHT POSTS */}
+      {/* RIGHT SIDE */}
       <div className="lg:col-span-8 space-y-5">
+        {/* About + Projects */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          {/* About */}
+          <Card>
+            <h2 className="text-lg font-semibold">About</h2>
+            <p className="text-sm text-white/60 mt-1">
+              Student bio and introduction.
+            </p>
+
+            <p className="mt-4 text-sm text-white/80 leading-relaxed whitespace-pre-line">
+              {student.bio?.trim()
+                ? student.bio
+                : "No bio added yet. This student hasn't written their intro."}
+            </p>
+          </Card>
+
+          {/* Projects */}
+          <Card>
+            <h2 className="text-lg font-semibold">Projects</h2>
+            <p className="text-sm text-white/60 mt-1">
+              Things they’ve built and shared.
+            </p>
+
+            {projects.length === 0 ? (
+              <p className="text-sm text-white/50 mt-4">
+                No projects added yet.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {projects.map((p, idx) => {
+                  // supports both formats:
+                  // old: "My project"
+                  // new: { title, link }
+                  const title =
+                    typeof p === "string"
+                      ? p
+                      : p?.title || `Project ${idx + 1}`;
+
+                  const link = typeof p === "object" ? p?.link : "";
+
+                  return (
+                    <div
+                      key={`${title}-${idx}`}
+                      className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3"
+                    >
+                      <p className="font-semibold text-sm text-white/85">
+                        {title}
+                      </p>
+
+                      {link ? (
+                        <a
+                          href={link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs text-[var(--accent)] hover:underline break-all mt-1 block"
+                        >
+                          {link}
+                        </a>
+                      ) : (
+                        <p className="text-xs text-white/40 mt-1">
+                          No link provided.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        </div>
+
+        {/* Posts */}
         <Card>
           <h2 className="text-lg font-semibold">{student.fullName}'s Posts</h2>
           <p className="text-sm text-white/60 mt-1">

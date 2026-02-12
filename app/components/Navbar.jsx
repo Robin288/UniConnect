@@ -17,16 +17,13 @@ export default function Navbar() {
   const [user, setUser] = useState(null);
   const [search, setSearch] = useState("");
 
-  // 🔔 Notifications + 💬 Messages
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
 
-  // Fix hydration mismatch
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const [aiOpen, setAiOpen] = useState(false);
 
-  // Load user after mount + whenever route changes
+  useEffect(() => setMounted(true), []);
+
   useEffect(() => {
     if (!mounted) return;
 
@@ -47,29 +44,22 @@ export default function Navbar() {
       return;
     }
 
-    // 🔔 Notifications
     const n = await getUnreadNotifications(u.email);
     setUnreadNotifications(n);
 
-    // 💬 Messages
     const m = await getUnreadMessageCount(u.email);
     setUnreadMessages(m);
   }
 
-  // Refresh when route changes
   useEffect(() => {
     if (!mounted) return;
     refreshBadges();
   }, [mounted, pathname]);
 
-  // Auto refresh every 2s
   useEffect(() => {
     if (!mounted) return;
 
-    const t = setInterval(() => {
-      refreshBadges();
-    }, 2000);
-
+    const t = setInterval(() => refreshBadges(), 2500);
     return () => clearInterval(t);
   }, [mounted]);
 
@@ -83,7 +73,7 @@ export default function Navbar() {
 
   async function handleLogout() {
     await logoutUser();
-    router.push("/login");
+    router.replace("/login");
   }
 
   function handleSearch(e) {
@@ -103,98 +93,124 @@ export default function Navbar() {
 
   return (
     <div className="sticky top-0 z-50 border-b border-white/10 bg-[#0b0f14]/80 backdrop-blur">
-      <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-        {/* LOGO */}
-        <Link href="/" className="flex items-center gap-3">
+      {/* ✅ Full width navbar container (NOT centered) */}
+      <div className="w-full px-6 lg:px-10 py-3 flex items-center gap-5">
+        {/* ✅ LOGO fully left */}
+        <Link href="/home" className="flex items-center gap-3 shrink-0">
           <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center">
             <span className="text-[var(--accent)] font-bold text-lg">U</span>
           </div>
-          <div className="leading-tight">
+
+          <div className="leading-tight hidden sm:block">
             <p className="font-bold text-base">UniConnect</p>
             <p className="text-xs text-white/50">Student Networking</p>
           </div>
         </Link>
 
-        {/* SEARCH (DESKTOP) */}
-        <form
-          onSubmit={handleSearch}
-          className="hidden md:flex flex-1 max-w-md"
-        >
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search students, skills, projects..."
-            className="w-full px-4 py-2 rounded-2xl bg-white/5 border border-white/10 outline-none
-            focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-soft)] text-sm"
-          />
-        </form>
+        {/* ✅ Everything else pushed to right */}
+        <div className="ml-auto flex items-center gap-5 w-full justify-end">
+          {/* SEARCH (DESKTOP) */}
+          <form
+            onSubmit={handleSearch}
+            className="hidden xl:flex w-[320px] 2xl:w-[420px]"
+          >
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search students..."
+              className="w-full px-4 py-2 rounded-2xl bg-white/5 border border-white/10 outline-none
+              focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-soft)] text-sm"
+            />
+          </form>
 
-        {/* NAV LINKS (DESKTOP) */}
-        <div className="hidden md:flex items-center gap-2">
-          <NavLink href="/home" label="Home" active={isActive("/home")} />
+          {/* NAV LINKS (DESKTOP) */}
+          <div className="hidden xl:flex items-center gap-2">
+            <NavLink href="/home" label="Home" active={isActive("/home")} />
+            <NavLink
+              href="/dashboard"
+              label="Dashboard"
+              active={isActive("/dashboard")}
+            />
+            <NavLink
+              href="/connections"
+              label="Connections"
+              active={isActive("/connections")}
+            />
 
-          <NavLink
-            href="/dashboard"
-            label="Dashboard"
-            active={isActive("/dashboard")}
-          />
+            <BadgeLink
+              href="/messages"
+              label="Messages"
+              active={isActive("/messages")}
+              count={unreadMessages}
+            />
 
-          <NavLink
-            href="/connections"
-            label="Connections"
-            active={isActive("/connections")}
-          />
+            <BadgeLink
+              href="/notifications"
+              label="Alerts"
+              active={isActive("/notifications")}
+              count={unreadNotifications}
+            />
 
-          {/* 💬 Messages */}
-          <BadgeLink
-            href="/messages"
-            label="Messages"
-            active={isActive("/messages")}
-            count={unreadMessages}
-          />
+            <NavLink
+              href="/profile"
+              label="Profile"
+              active={isActive("/profile")}
+            />
 
-          {/* 🔔 Notifications */}
-          <BadgeLink
-            href="/notifications"
-            label="Notifications"
-            active={isActive("/notifications")}
-            count={unreadNotifications}
-          />
+            {/* AI Tools Dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setAiOpen((p) => !p)}
+                className={`px-3 py-2 rounded-2xl border text-sm font-semibold transition
+                ${
+                  isActive("/ai-summary") || isActive("/career-bot")
+                    ? "bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]"
+                    : "bg-transparent border-transparent text-white/70 hover:bg-white/5 hover:border-white/10"
+                }`}
+              >
+                AI Tools ▾
+              </button>
 
-          <NavLink
-            href="/profile"
-            label="Profile"
-            active={isActive("/profile")}
-          />
+              {aiOpen && (
+                <div
+                  className="absolute right-0 mt-2 w-52 rounded-3xl border border-white/10 bg-[#0b0f14] shadow-lg overflow-hidden"
+                  onMouseLeave={() => setAiOpen(false)}
+                >
+                  <Link
+                    href="/ai-summary"
+                    className="block px-4 py-3 text-sm hover:bg-white/5"
+                    onClick={() => setAiOpen(false)}
+                  >
+                    ✨ AI Summary
+                  </Link>
+                  <Link
+                    href="/career-bot"
+                    className="block px-4 py-3 text-sm hover:bg-white/5"
+                    onClick={() => setAiOpen(false)}
+                  >
+                    🎓 Career Bot
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
 
-          <NavLink
-            href="/ai-summary"
-            label="AI Summary"
-            active={isActive("/ai-summary")}
-          />
-
-          <NavLink
-            href="/career-bot"
-            label="Career Bot"
-            active={isActive("/career-bot")}
-          />
-        </div>
-
-        {/* RIGHT SIDE */}
-        <div className="flex items-center gap-3">
+          {/* RIGHT SIDE */}
           {user ? (
-            <>
+            <div className="flex items-center gap-3 shrink-0">
               {/* User Badge */}
-              <div className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/5 border border-white/10">
+              <div className="hidden lg:flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/5 border border-white/10">
                 <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center">
                   <span className="text-[var(--accent)] font-bold text-sm">
                     {avatarLetter}
                   </span>
                 </div>
 
-                <div className="leading-tight">
-                  <p className="text-sm font-semibold">{user.fullName}</p>
-                  <p className="text-[11px] text-white/50">
+                <div className="leading-tight max-w-[160px]">
+                  <p className="text-sm font-semibold truncate">
+                    {user.fullName}
+                  </p>
+                  <p className="text-[11px] text-white/50 truncate">
                     {user.major || "Student"}
                   </p>
                 </div>
@@ -209,9 +225,9 @@ export default function Navbar() {
               >
                 Logout
               </motion.button>
-            </>
+            </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <Link
                 href="/login"
                 className="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] transition text-sm font-semibold"
@@ -231,23 +247,20 @@ export default function Navbar() {
       </div>
 
       {/* MOBILE NAV + SEARCH */}
-      <div className="md:hidden px-4 pb-4 space-y-3">
+      <div className="xl:hidden px-6 pb-4 space-y-3">
         <div className="grid grid-cols-2 gap-2">
           <NavLink href="/home" label="Home" active={isActive("/home")} />
-
           <NavLink
             href="/dashboard"
             label="Dashboard"
             active={isActive("/dashboard")}
           />
-
           <NavLink
             href="/connections"
             label="Connections"
             active={isActive("/connections")}
           />
 
-          {/* 💬 Messages */}
           <BadgeLink
             href="/messages"
             label="Messages"
@@ -255,10 +268,9 @@ export default function Navbar() {
             count={unreadMessages}
           />
 
-          {/* 🔔 Notifications */}
           <BadgeLink
             href="/notifications"
-            label="Notifications"
+            label="Alerts"
             active={isActive("/notifications")}
             count={unreadNotifications}
           />
@@ -286,7 +298,7 @@ export default function Navbar() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search students, skills, projects..."
+            placeholder="Search students..."
             className="w-full px-4 py-2 rounded-2xl bg-white/5 border border-white/10 outline-none
             focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-soft)] text-sm"
           />
@@ -304,7 +316,7 @@ function NavLink({ href, label, active }) {
   return (
     <Link
       href={href}
-      className={`px-4 py-2 rounded-2xl border text-sm font-semibold transition text-center
+      className={`px-3 py-2 rounded-2xl border text-sm font-semibold transition text-center
       ${
         active
           ? "bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]"
@@ -320,7 +332,7 @@ function BadgeLink({ href, label, active, count }) {
   return (
     <Link
       href={href}
-      className={`relative px-4 py-2 rounded-2xl border text-sm font-semibold transition text-center
+      className={`relative px-3 py-2 rounded-2xl border text-sm font-semibold transition text-center
       ${
         active
           ? "bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]"

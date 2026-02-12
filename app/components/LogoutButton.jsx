@@ -8,7 +8,7 @@ export default function LogoutButton() {
 
   function handleLogout() {
     // Temporary logout for MVP demo
-    router.push("/login");
+    router.replace("/login");
   }
 
   return (

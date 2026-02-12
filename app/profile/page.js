@@ -3,104 +3,184 @@
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+
 import { getUser, updateUser } from "../lib/auth";
+import { uploadToCloudinary } from "../lib/cloudinary";
 
 export default function ProfilePage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const [user, setUser] = useState(null);
+  const [error, setError] = useState("");
+
+  // Profile image
+  const [profilePic, setProfilePic] = useState("");
+  const [uploadingPic, setUploadingPic] = useState(false);
+
+  // Skills chips
+  const [skillInput, setSkillInput] = useState("");
+  const [skills, setSkills] = useState([]);
+
+  // Projects (title + link)
+  const [projects, setProjects] = useState([]);
+  const [projectForm, setProjectForm] = useState({ title: "", link: "" });
 
   const [form, setForm] = useState({
     fullName: "",
     university: "",
     major: "",
+    bio: "",
   });
 
-  const [skills, setSkills] = useState([]);
-  const [skillInput, setSkillInput] = useState("");
+  // ✅ Load user once
+  useEffect(() => {
+    async function init() {
+      try {
+        const u = await getUser();
 
-  const [savedMsg, setSavedMsg] = useState("");
-  const [saving, setSaving] = useState(false);
+        if (!u) {
+          router.replace("/login");
+          return;
+        }
 
-  // ✅ Protect + load user (ASYNC)
-useEffect(() => {
-  async function init() {
-    const u = await getUser();
-    if (!u) {
-      router.push("/login");
-      return;
+        setUser(u);
+
+        setForm({
+          fullName: u.fullName || "",
+          university: u.university || "",
+          major: u.major || "",
+          bio: u.bio || "",
+        });
+
+        setProfilePic(u.profilePic || "");
+
+        setSkills(Array.isArray(u.skills) ? u.skills : []);
+
+        // projects stored as array of objects [{title, link}]
+        setProjects(Array.isArray(u.projects) ? u.projects : []);
+
+        setLoading(false);
+      } catch (err) {
+        console.error("Profile load error:", err);
+        setError("Failed to load profile. Please refresh.");
+        setLoading(false);
+      }
     }
 
-    setUser(u);
-
-    setForm({
-      fullName: u.fullName || "",
-      university: u.university || "",
-      major: u.major || "",
-    });
-
-    setSkills(u.skills || []);
-  }
-
-  init();
-}, [router]);
-
+    init();
+  }, [router]);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
+  // ---------------------------
+  // Skills chips
+  // ---------------------------
   function addSkill() {
-    const s = skillInput.trim();
-    if (!s) return;
+    const sk = skillInput.trim();
+    if (!sk) return;
 
-    // avoid duplicates
-    if (skills.map((x) => x.toLowerCase()).includes(s.toLowerCase())) {
+    if (skills.map((s) => s.toLowerCase()).includes(sk.toLowerCase())) {
       setSkillInput("");
       return;
     }
 
-    setSkills((prev) => [...prev, s]);
+    setSkills([...skills, sk]);
     setSkillInput("");
   }
 
-  function removeSkill(skillToRemove) {
-    setSkills((prev) => prev.filter((s) => s !== skillToRemove));
+  function removeSkill(skill) {
+    setSkills(skills.filter((s) => s !== skill));
   }
 
-  function handleSkillKeyDown(e) {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      addSkill();
+  // ---------------------------
+  // Projects
+  // ---------------------------
+  function addProject() {
+    const title = projectForm.title.trim();
+    const link = projectForm.link.trim();
+
+    if (!title) return;
+
+    const obj = {
+      title,
+      link: link || "",
+    };
+
+    setProjects([obj, ...projects]);
+    setProjectForm({ title: "", link: "" });
+  }
+
+  function removeProject(idx) {
+    setProjects(projects.filter((_, i) => i !== idx));
+  }
+
+  // ---------------------------
+  // Profile picture upload
+  // ---------------------------
+  async function handleProfilePicUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // basic validation
+    if (!file.type.startsWith("image/")) {
+      alert("Please select an image file.");
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      alert("Image too large. Max 2MB.");
+      return;
+    }
+
+    try {
+      setUploadingPic(true);
+      const url = await uploadToCloudinary(file);
+      setProfilePic(url);
+    } catch (err) {
+      alert(err?.message || "Upload failed");
+    } finally {
+      setUploadingPic(false);
     }
   }
 
-  // ✅ Save to Firestore (ASYNC)
+  // ---------------------------
+  // Save profile
+  // ---------------------------
   async function handleSave() {
-    setSaving(true);
-    setSavedMsg("");
+    setError("");
 
-    const updated = await updateUser({
-      fullName: form.fullName.trim(),
-      university: form.university.trim(),
-      major: form.major.trim(),
-      skills,
-    });
+    if (!user?.email) return;
 
-    if (updated) {
-      setUser(updated);
-      setSavedMsg("Profile saved ✅");
-    } else {
-      setSavedMsg("Could not save profile ❌");
+    try {
+      setSaving(true);
+
+      const payload = {
+        fullName: form.fullName.trim(),
+        university: form.university.trim(),
+        major: form.major.trim(),
+        bio: form.bio.trim(),
+        profilePic: profilePic || "",
+        skills,
+        projects,
+      };
+
+      await updateUser(user.email, payload);
+
+      alert("Profile updated!");
+      router.refresh();
+    } catch (err) {
+      console.error("Profile save error:", err);
+      setError(err?.message || "Failed to save profile.");
+    } finally {
+      setSaving(false);
     }
-
-    setTimeout(() => setSavedMsg(""), 2000);
-    setSaving(false);
   }
 
-  // Loading state
   if (loading) {
     return (
       <div className="rounded-3xl border border-white/10 bg-[var(--card)] p-8 shadow-sm">
@@ -111,6 +191,8 @@ useEffect(() => {
 
   if (!user) return null;
 
+  const avatarLetter = form.fullName?.trim()?.[0]?.toUpperCase() || "U";
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 14 }}
@@ -118,109 +200,316 @@ useEffect(() => {
       transition={{ duration: 0.45 }}
       className="grid grid-cols-1 lg:grid-cols-12 gap-6"
     >
-      {/* LEFT CARD */}
-      <div className="lg:col-span-4 space-y-5">
-        <div className="rounded-3xl border border-white/10 bg-[var(--card)] p-6 shadow-sm">
-          <h1 className="text-2xl font-bold">👤 My Profile</h1>
+      {/* LEFT: FORM */}
+      <div className="lg:col-span-8 space-y-6">
+        <div className="rounded-3xl border border-white/10 bg-[var(--card)] p-8 shadow-sm">
+          <h1 className="text-2xl font-bold">Your Profile</h1>
           <p className="text-sm text-white/60 mt-2">
-            Update your profile details and skills. UniConnect AI tools will use
-            this data.
+            Update your details, skills and projects.
           </p>
         </div>
 
-        <div className="rounded-3xl border border-[var(--accent-border)] bg-[var(--accent-soft)] p-6 shadow-sm">
-          <h3 className="font-semibold text-[var(--accent)]">✨ Tip</h3>
-          <p className="text-sm text-white/70 mt-2">
-            Add skills like <b>Python</b>, <b>React</b>,{" "}
-            <b>Machine Learning</b>, <b>UI/UX</b> to make your AI Summary
-            stronger.
-          </p>
-        </div>
-      </div>
+        <div className="rounded-3xl border border-white/10 bg-[var(--card)] p-8 shadow-sm space-y-5">
+          {/* Profile picture upload */}
+          <div>
+            <p className="text-sm font-medium text-white/80">
+              Profile Picture
+            </p>
 
-      {/* MAIN FORM */}
-      <div className="lg:col-span-8 space-y-5">
-        <div className="rounded-3xl border border-white/10 bg-[var(--card)] p-6 shadow-sm">
-          <h2 className="text-lg font-semibold">Basic Info</h2>
+            <div className="mt-3 flex items-center gap-4">
+              <div className="w-16 h-16 rounded-3xl overflow-hidden border border-white/10 bg-white/5 flex items-center justify-center">
+                {profilePic ? (
+                  <img
+                    src={profilePic}
+                    alt="profile"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-xl font-bold text-[var(--accent)]">
+                    {avatarLetter}
+                  </span>
+                )}
+              </div>
 
-          <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="Full Name"
-              name="fullName"
-              value={form.fullName}
-              onChange={handleChange}
-              placeholder="Eg: Dhruv Dash"
-            />
+              <div className="space-y-2">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleProfilePicUpload}
+                  disabled={uploadingPic}
+                  className="text-sm"
+                />
 
+                <p className="text-xs text-white/50">
+                  Max 2MB • JPG/PNG/WebP
+                </p>
+
+                {uploadingPic && (
+                  <p className="text-xs text-[var(--accent)]">
+                    Uploading...
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <Input
+            label="Full Name"
+            name="fullName"
+            value={form.fullName}
+            onChange={handleChange}
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
               label="University"
               name="university"
               value={form.university}
               onChange={handleChange}
-              placeholder="Eg: Sri Sri University"
             />
-
             <Input
-              label="Major / Branch"
+              label="Major"
               name="major"
               value={form.major}
               onChange={handleChange}
-              placeholder="Eg: BTech AIML"
             />
           </div>
-        </div>
 
-        {/* SKILLS */}
-        <div className="rounded-3xl border border-white/10 bg-[var(--card)] p-6 shadow-sm">
-          <h2 className="text-lg font-semibold">Skills</h2>
-          <p className="text-sm text-white/60 mt-2">
-            Add your skills to improve discovery + AI profile summary.
-          </p>
+          <TextArea
+            label="Bio"
+            name="bio"
+            value={form.bio}
+            onChange={handleChange}
+            rows={4}
+          />
 
-          <div className="mt-4 flex gap-3">
-            <input
-              value={skillInput}
-              onChange={(e) => setSkillInput(e.target.value)}
-              onKeyDown={handleSkillKeyDown}
-              placeholder="Eg: Python"
-              className="flex-1 px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none text-sm
-              focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-soft)]"
-            />
+          {/* Skills as chips */}
+          <div>
+            <label className="text-sm font-medium text-white/80">
+              Skills
+            </label>
 
-            <motion.button
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={addSkill}
-              className="px-5 py-3 rounded-2xl bg-[var(--accent)] text-black font-semibold"
-            >
-              Add
-            </motion.button>
-          </div>
+            <div className="mt-3 flex gap-2">
+              <input
+                value={skillInput}
+                onChange={(e) => setSkillInput(e.target.value)}
+                placeholder="Type a skill and press Add"
+                className="flex-1 px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none text-sm
+                focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+              />
 
-          {skills.length === 0 ? (
-            <p className="text-sm text-white/50 mt-4">No skills added yet.</p>
-          ) : (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {skills.map((s) => (
-                <SkillChip key={s} text={s} onRemove={() => removeSkill(s)} />
-              ))}
+              <button
+                type="button"
+                onClick={addSkill}
+                className="px-5 py-3 rounded-2xl bg-white/5 border border-white/10 hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] font-semibold text-sm"
+              >
+                Add
+              </button>
             </div>
+
+            {skills.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {skills.map((sk) => (
+                  <button
+                    key={sk}
+                    type="button"
+                    onClick={() => removeSkill(sk)}
+                    className="px-3 py-2 rounded-full text-sm bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] font-semibold hover:opacity-80"
+                    title="Click to remove"
+                  >
+                    {sk} ✕
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Projects title + link */}
+          <div>
+            <label className="text-sm font-medium text-white/80">
+              Projects
+            </label>
+
+            <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input
+                value={projectForm.title}
+                onChange={(e) =>
+                  setProjectForm({ ...projectForm, title: e.target.value })
+                }
+                placeholder="Project title"
+                className="px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none text-sm
+                focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+              />
+
+              <input
+                value={projectForm.link}
+                onChange={(e) =>
+                  setProjectForm({ ...projectForm, link: e.target.value })
+                }
+                placeholder="Project link (optional)"
+                className="px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none text-sm
+                focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={addProject}
+              className="mt-3 px-5 py-3 rounded-2xl bg-white/5 border border-white/10 hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] font-semibold text-sm"
+            >
+              Add Project
+            </button>
+
+            {projects.length > 0 && (
+              <div className="mt-4 space-y-3">
+                {projects.map((p, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">{p.title}</p>
+                      {p.link ? (
+                        <a
+                          href={p.link}
+                          target="_blank"
+                          className="text-xs text-[var(--accent)] hover:underline break-all"
+                        >
+                          {p.link}
+                        </a>
+                      ) : (
+                        <p className="text-xs text-white/40">
+                          No link provided
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => removeProject(idx)}
+                      className="shrink-0 px-3 py-2 rounded-2xl border border-white/10 hover:border-red-500/40 hover:bg-red-500/10 text-sm font-semibold"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {error && (
+            <p className="text-sm text-red-300 bg-red-500/10 border border-red-500/20 px-4 py-3 rounded-2xl">
+              {error}
+            </p>
           )}
-        </div>
 
-        {/* SAVE */}
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-white/60">{savedMsg}</p>
-
-          <motion.button
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
+          <button
+            disabled={saving || uploadingPic}
             onClick={handleSave}
-            disabled={saving}
-            className="px-6 py-3 rounded-2xl bg-[var(--accent)] text-black font-semibold disabled:opacity-60"
+            className="w-full px-6 py-3 rounded-2xl bg-[var(--accent)] text-black font-semibold hover:opacity-90 disabled:opacity-60"
           >
             {saving ? "Saving..." : "Save Profile"}
-          </motion.button>
+          </button>
+        </div>
+      </div>
+
+      {/* RIGHT: PREVIEW PANEL */}
+      <div className="lg:col-span-4 space-y-6">
+        <div className="rounded-3xl border border-white/10 bg-[var(--card)] p-8 shadow-sm">
+          <h2 className="text-lg font-bold">Profile Preview</h2>
+          <p className="text-sm text-white/60 mt-2">
+            This is how others will see you.
+          </p>
+
+          <div className="mt-6 flex items-center gap-3">
+            <div className="w-14 h-14 rounded-3xl overflow-hidden border border-white/10 bg-white/5 flex items-center justify-center">
+              {profilePic ? (
+                <img
+                  src={profilePic}
+                  alt="preview"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-xl font-bold text-[var(--accent)]">
+                  {avatarLetter}
+                </span>
+              )}
+            </div>
+
+            <div className="min-w-0">
+              <p className="font-semibold truncate">
+                {form.fullName || "Your Name"}
+              </p>
+              <p className="text-xs text-white/50 truncate">
+                {form.university || "University"}
+              </p>
+              <p className="text-xs text-white/50 truncate">
+                {form.major || "Major"}
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-4 text-sm text-white/70 leading-relaxed whitespace-pre-line">
+            {form.bio || "Your bio will appear here..."}
+          </p>
+
+          <div className="mt-5">
+            <p className="text-sm font-semibold text-white/80">Skills</p>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {skills.length === 0 ? (
+                <p className="text-xs text-white/40">
+                  Add skills to show them here.
+                </p>
+              ) : (
+                skills.slice(0, 10).map((sk) => (
+                  <span
+                    key={sk}
+                    className="px-3 py-1 rounded-full text-xs bg-white/5 border border-white/10 text-white/75"
+                  >
+                    {sk}
+                  </span>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="mt-6">
+            <p className="text-sm font-semibold text-white/80">Projects</p>
+
+            <div className="mt-3 space-y-2">
+              {projects.length === 0 ? (
+                <p className="text-xs text-white/40">
+                  Add projects to show them here.
+                </p>
+              ) : (
+                projects.slice(0, 5).map((p, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3"
+                  >
+                    <p className="font-semibold text-sm">{p.title}</p>
+                    {p.link && (
+                      <a
+                        href={p.link}
+                        target="_blank"
+                        className="text-xs text-[var(--accent)] hover:underline break-all"
+                      >
+                        {p.link}
+                      </a>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-white/10 bg-[var(--card)] p-6 shadow-sm">
+          <p className="text-sm text-white/60">
+            Tip: Add GitHub links, portfolio links, and real projects — it makes
+            your profile look 10x more professional.
+          </p>
         </div>
       </div>
     </motion.div>
@@ -244,18 +533,15 @@ function Input({ label, ...props }) {
   );
 }
 
-function SkillChip({ text, onRemove }) {
+function TextArea({ label, ...props }) {
   return (
-    <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-sm text-white/80">
-      <span>{text}</span>
-
-      <button
-        onClick={onRemove}
-        className="text-white/50 hover:text-red-400 font-bold"
-        title="Remove"
-      >
-        ×
-      </button>
+    <div>
+      <label className="text-sm font-medium text-white/80">{label}</label>
+      <textarea
+        {...props}
+        className="w-full mt-2 px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none text-sm resize-none
+        focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+      />
     </div>
   );
 }

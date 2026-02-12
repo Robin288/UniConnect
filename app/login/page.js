@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { loginAccount, listenToAuth } from "../lib/auth";
+import { loginAccount } from "../lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,17 +19,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => setMounted(true), []);
-
-  // If already logged in, go to /home
-  useEffect(() => {
-    if (!mounted) return;
-
-    const unsub = listenToAuth((u) => {
-      if (u) router.push("/home");
-    });
-
-    return () => unsub();
-  }, [mounted, router]);
 
   async function handleLogin(e) {
     e.preventDefault();

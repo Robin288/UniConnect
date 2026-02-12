@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { getAllStudents, getUser } from "../lib/auth";
@@ -24,17 +24,19 @@ export default function ConnectionsPage() {
   const [user, setUser] = useState(null);
   const [students, setStudents] = useState([]);
 
-  const [incoming, setIncoming] = useState([]); // emails
-  const [outgoing, setOutgoing] = useState([]); // emails
-  const [connections, setConnectionsList] = useState([]); // emails
+  const [incoming, setIncoming] = useState([]);
+  const [outgoing, setOutgoing] = useState([]);
+  const [connections, setConnectionsList] = useState([]);
 
-  // ✅ Protect (ASYNC)
+  /* -----------------------------
+     Protect
+  ----------------------------- */
   useEffect(() => {
     async function init() {
       const u = await getUser();
 
       if (!u) {
-        router.push("/login");
+        router.replace("/login");
         return;
       }
 
@@ -45,7 +47,9 @@ export default function ConnectionsPage() {
     init();
   }, [router]);
 
-  // Load everything
+  /* -----------------------------
+     Load everything
+  ----------------------------- */
   useEffect(() => {
     async function load() {
       if (!user?.email) return;
@@ -73,16 +77,19 @@ export default function ConnectionsPage() {
     setConnectionsList(conns);
   }
 
-  function getStudentByEmail(email) {
-    return students.find((s) => s.email === email);
-  }
+  const studentMap = useMemo(() => {
+    const m = {};
+    students.forEach((s) => {
+      m[s.email] = s;
+    });
+    return m;
+  }, [students]);
 
   async function handleAccept(fromEmail) {
     if (!user?.email) return;
 
     await acceptRequest(user.email, fromEmail);
 
-    // Notify sender
     await addNotification({
       to: fromEmail,
       type: "connection",
@@ -101,7 +108,9 @@ export default function ConnectionsPage() {
     await refresh(user.email);
   }
 
-  // Loading state
+  /* -----------------------------
+     Loading
+  ----------------------------- */
   if (loading) {
     return (
       <div className="rounded-3xl border border-white/10 bg-[var(--card)] p-8 shadow-sm">
@@ -117,7 +126,7 @@ export default function ConnectionsPage() {
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45 }}
-      className="grid grid-cols-1 lg:grid-cols-12 gap-6"
+      className="grid grid-cols-1 lg:grid-cols-12 gap-6 2xl:gap-8"
     >
       {/* LEFT */}
       <div className="lg:col-span-4 space-y-5">
@@ -156,14 +165,13 @@ export default function ConnectionsPage() {
               <p className="text-sm text-white/50">No incoming requests.</p>
             ) : (
               incoming.map((fromEmail) => {
-                const sender = getStudentByEmail(fromEmail);
+                const sender = studentMap[fromEmail];
 
                 return (
                   <RequestCard
                     key={fromEmail}
-                    title={sender?.fullName || fromEmail}
-                    subtitle={sender?.major || "Student"}
-                    time={"Pending request"}
+                    student={sender}
+                    email={fromEmail}
                     onAccept={() => handleAccept(fromEmail)}
                     onReject={() => handleReject(fromEmail)}
                   />
@@ -182,14 +190,15 @@ export default function ConnectionsPage() {
               <p className="text-sm text-white/50">No outgoing requests.</p>
             ) : (
               outgoing.map((toEmail) => {
-                const receiver = getStudentByEmail(toEmail);
+                const receiver = studentMap[toEmail];
 
                 return (
-                  <SimpleCard
+                  <StatusCard
                     key={toEmail}
-                    title={receiver?.fullName || toEmail}
-                    subtitle="Pending"
-                    time="Waiting..."
+                    student={receiver}
+                    email={toEmail}
+                    status="Pending"
+                    badge="⏳"
                   />
                 );
               })
@@ -208,7 +217,7 @@ export default function ConnectionsPage() {
               </p>
             ) : (
               connections.map((email) => {
-                const s = getStudentByEmail(email);
+                const s = studentMap[email];
 
                 return (
                   <Link
@@ -216,11 +225,23 @@ export default function ConnectionsPage() {
                     href={`/students/${encodeURIComponent(email)}`}
                     className="block rounded-3xl bg-white/5 border border-white/10 p-4 hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] transition"
                   >
-                    <p className="font-semibold">{s?.fullName || email}</p>
-                    <p className="text-xs text-white/60 mt-1">
-                      {s?.university || "University"} •{" "}
-                      {s?.major || "Student"}
-                    </p>
+                    <div className="flex items-center gap-3">
+                      <Avatar url={s?.photoURL} name={s?.fullName || email} />
+
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate">
+                          {s?.fullName || email}
+                        </p>
+                        <p className="text-xs text-white/60 truncate">
+                          {s?.university || "University"} •{" "}
+                          {s?.major || "Student"}
+                        </p>
+                      </div>
+
+                      <div className="ml-auto px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-xs font-semibold text-white/70">
+                        Connected
+                      </div>
+                    </div>
                   </Link>
                 );
               })
@@ -253,17 +274,37 @@ function StatRow({ label, value }) {
   );
 }
 
-function RequestCard({ title, subtitle, time, onAccept, onReject }) {
+function Avatar({ url, name }) {
+  const letter = name?.trim()?.[0]?.toUpperCase() || "U";
+
+  return (
+    <div className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] overflow-hidden flex items-center justify-center shrink-0">
+      {url ? (
+        <img src={url} alt={name || "User"} className="w-full h-full object-cover" />
+      ) : (
+        <span className="text-[var(--accent)] font-bold">{letter}</span>
+      )}
+    </div>
+  );
+}
+
+function RequestCard({ student, email, onAccept, onReject }) {
   return (
     <div className="rounded-3xl bg-white/5 border border-white/10 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="font-semibold">{title}</p>
-          <p className="text-xs text-white/60 mt-1">{subtitle}</p>
-          <p className="text-xs text-white/40 mt-2">{time}</p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <Avatar url={student?.photoURL} name={student?.fullName || email} />
+
+          <div className="min-w-0">
+            <p className="font-semibold truncate">{student?.fullName || email}</p>
+            <p className="text-xs text-white/60 truncate">
+              {student?.university || "University"} • {student?.major || "Student"}
+            </p>
+            <p className="text-xs text-white/40 mt-1">Pending request</p>
+          </div>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex gap-2 shrink-0">
           <motion.button
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
@@ -285,12 +326,23 @@ function RequestCard({ title, subtitle, time, onAccept, onReject }) {
   );
 }
 
-function SimpleCard({ title, subtitle, time }) {
+function StatusCard({ student, email, status, badge }) {
   return (
     <div className="rounded-3xl bg-white/5 border border-white/10 p-4">
-      <p className="font-semibold">{title}</p>
-      <p className="text-xs text-white/60 mt-1">{subtitle}</p>
-      <p className="text-xs text-white/40 mt-2">{time}</p>
+      <div className="flex items-center gap-3">
+        <Avatar url={student?.photoURL} name={student?.fullName || email} />
+
+        <div className="min-w-0">
+          <p className="font-semibold truncate">{student?.fullName || email}</p>
+          <p className="text-xs text-white/60 truncate">
+            {student?.university || "University"} • {student?.major || "Student"}
+          </p>
+        </div>
+
+        <div className="ml-auto px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-xs font-semibold text-white/70">
+          {badge} {status}
+        </div>
+      </div>
     </div>
   );
 }

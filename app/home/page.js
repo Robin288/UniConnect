@@ -31,7 +31,7 @@ export default function HomeFeedPage() {
       const u = await getUser();
 
       if (!u) {
-        router.push("/login");
+        router.replace("/login");
         return;
       }
 

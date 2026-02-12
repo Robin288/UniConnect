@@ -17,7 +17,11 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body className={`${inter.variable} antialiased`}>
         <Navbar />
-        <main className="max-w-6xl mx-auto px-4 py-8">{children}</main>
+
+        {/* ✅ Full width layout + wide container for 1920x1080 */}
+        <main className="w-full px-6 lg:px-10 2xl:px-16 py-8">
+          <div className="max-w-[1600px] mx-auto">{children}</div>
+        </main>
       </body>
     </html>
   );
